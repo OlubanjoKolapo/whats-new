@@ -1,0 +1,68 @@
+name: Publish week
+
+# Started by the Publish button on /new/review/ (via functions/new/api/publish.js),
+# or by hand from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      week:
+        description: 'Week to publish (YYYY-MM-DD, the Monday)'
+        required: true
+      changes:
+        description: 'JSON of removals/edits from the review page ({} = publish as drafted)'
+        required: false
+        default: '{}'
+
+concurrency:
+  group: whatsnew
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: whatsnew-cache-${{ github.run_id }}
+          restore-keys: whatsnew-cache-
+
+      - name: Apply review changes and publish
+        env:
+          WEEK: ${{ inputs.week }}
+          CHANGES: ${{ inputs.changes }}
+        run: |
+          printf '%s' "$CHANGES" > "$RUNNER_TEMP/changes.json"
+          npm run publish-week -- --week "$WEEK" --changes-file "$RUNNER_TEMP/changes.json"
+
+      - name: Commit published lists
+        env:
+          WEEK: ${{ inputs.week }}
+        run: |
+          git config user.name "whatsnew-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Publish week $WEEK"
+          git push
+
+      - name: Build site
+        env:
+          POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
+        run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=whats-new --branch=main

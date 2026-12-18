@@ -1,0 +1,62 @@
+name: Weekly — generate drafts
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Monday 06:00 UTC (keep in sync with whatsnew.config.js → scheduleCron)
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only these lists (comma-separated slugs, e.g. netflix-uk). Empty = all.'
+        required: false
+
+concurrency:
+  group: whatsnew
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: whatsnew-cache-${{ github.run_id }}
+          restore-keys: whatsnew-cache-
+
+      - name: Find new titles and write drafts
+        env:
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          if [ -n "$ONLY" ]; then npm run generate -- --only "$ONLY"; else npm run generate; fi
+
+      - name: Commit snapshots and drafts
+        run: |
+          git config user.name "whatsnew-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Weekly drafts $(date -u +%F)"
+          git push
+
+      - name: Build site (includes the private review page)
+        env:
+          POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
+        run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=whats-new --branch=main

@@ -1,0 +1,12 @@
+name = "movietonight-whats-new-router"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+# Only /new and everything under it goes to the whats-new Pages project.
+routes = [
+  { pattern = "movietonight.ai/new", zone_name = "movietonight.ai" },
+  { pattern = "movietonight.ai/new/*", zone_name = "movietonight.ai" },
+]
+
+[vars]
+PAGES_ORIGIN = "https://whats-new.pages.dev"

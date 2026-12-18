@@ -1,0 +1,25 @@
+{
+  "name": "movietonight-whats-new",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Weekly 'New and worth watching' lists for movietonight.ai/new",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "providers": "node --env-file-if-exists=.env src/providers.js",
+    "generate": "node --env-file-if-exists=.env src/generate.js",
+    "publish-week": "node --env-file-if-exists=.env src/publish.js",
+    "build": "node --env-file-if-exists=.env src/build.js",
+    "serve": "node --env-file-if-exists=.env scripts/serve.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@fontsource/inter": "^5.3.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "jszip": "^3.10.2",
+    "satori": "^0.67.1"
+  }
+}
